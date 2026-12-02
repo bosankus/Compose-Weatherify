@@ -122,8 +122,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/razorpay/razorpay-pod.git",
       "state" : {
-        "revision" : "a7ee6d9db75d629376a2ea0d5c19cfedf8bed95d",
-        "version" : "1.5.8"
+        "revision" : "ff9ece5d30478a29a7391684aea10a1b43d8ed0a",
+        "version" : "1.5.10"
       }
     },
     {
