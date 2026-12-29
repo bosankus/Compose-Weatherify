@@ -5,8 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -14,22 +15,23 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bose.ankush.settings.generated.resources.Res
@@ -48,6 +50,8 @@ import bose.ankush.settings.generated.resources.delete_account_txt
 import bose.ankush.settings.generated.resources.delete_account_warning_txt
 import bose.ankush.settings.presentation.DeleteAccountError
 import bose.ankush.settings.presentation.DeleteAccountState
+import bose.ankush.settings.util.blurBehindDialogProperties
+import kotlinx.coroutines.flow.drop
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -64,13 +68,24 @@ internal fun DeleteAccountDialog(
     onConfirm: (password: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var password by remember { mutableStateOf("") }
+    // Plain remember, not rememberTextFieldState: the password must not reach saved instance state.
+    val password = remember { TextFieldState() }
     var isPasswordVisible by remember { mutableStateOf(false) }
-    val canConfirm = password.isNotEmpty() && !state.isDeleting
-    val confirm = { if (canConfirm) onConfirm(password) }
+    val canConfirm = password.text.isNotEmpty() && !state.isDeleting
+    val confirm = { if (canConfirm) onConfirm(password.text.toString()) }
+
+    val hasError by rememberUpdatedState(state.error != null)
+    val currentOnPasswordEdited by rememberUpdatedState(onPasswordEdited)
+    LaunchedEffect(password) {
+        // The first value is the text already there, not an edit.
+        snapshotFlow { password.text.toString() }.drop(1).collect {
+            if (hasError) currentOnPasswordEdited()
+        }
+    }
 
     AlertDialog(
         onDismissRequest = { if (!state.isDeleting) onDismiss() },
+        properties = remember { blurBehindDialogProperties() },
         containerColor = SettingsSurface,
         titleContentColor = SettingsInk,
         textContentColor = SettingsInkMuted,
@@ -92,24 +107,19 @@ internal fun DeleteAccountDialog(
                 }
                 Text(text = stringResource(Res.string.delete_account_records_txt), fontSize = 13.sp)
                 val inlineError = state.error?.let { stringResource(it.message) }
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = {
-                        password = it
-                        if (state.error != null) onPasswordEdited()
-                    },
+                OutlinedSecureTextField(
+                    state = password,
                     label = { Text(stringResource(Res.string.delete_account_password_label)) },
-                    singleLine = true,
                     enabled = !state.isDeleting,
                     isError = state.error == DeleteAccountError.INCORRECT_PASSWORD,
                     supportingText = inlineError?.let { { Text(it) } },
-                    visualTransformation =
-                        if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    textObfuscationMode =
+                        if (isPasswordVisible) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Password,
                         imeAction = ImeAction.Done
                     ),
-                    keyboardActions = KeyboardActions(onDone = { confirm() }),
+                    onKeyboardAction = { confirm() },
                     trailingIcon = {
                         IconButton(onClick = { isPasswordVisible = !isPasswordVisible }) {
                             Icon(

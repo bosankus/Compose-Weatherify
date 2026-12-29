@@ -21,10 +21,19 @@ kotlin {
     // androidTarget() is no longer needed (and conflicts with this plugin); configure it via android { }.
     android {
         namespace = "bose.ankush.home"
-        compileSdk =
-            libs.versions.compileSdk
-                .get()
-                .toInt()
+        compileSdk {
+            version =
+                release(
+                    libs.versions.compileSdk
+                        .get()
+                        .toInt(),
+                ) {
+                    minorApiLevel =
+                        libs.versions.compileSdkMinor
+                            .get()
+                            .toInt()
+                }
+        }
         minSdk =
             libs.versions.minSdk
                 .get()

@@ -14,10 +14,19 @@ kotlin {
 
 android {
     namespace = "bose.ankush.weatherify.wear"
-    compileSdk =
-        libs.versions.compileSdk
-            .get()
-            .toInt()
+    compileSdk {
+        version =
+            release(
+                libs.versions.compileSdk
+                    .get()
+                    .toInt(),
+            ) {
+                minorApiLevel =
+                    libs.versions.compileSdkMinor
+                        .get()
+                        .toInt()
+            }
+    }
 
     defaultConfig {
         // Must match the phone app's applicationId exactly: the Wear Data Layer only

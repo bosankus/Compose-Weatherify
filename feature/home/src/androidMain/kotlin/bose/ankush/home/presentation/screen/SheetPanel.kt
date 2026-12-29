@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import bose.ankush.commonui.modifier.consumeTaps
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -139,11 +140,8 @@ private fun SheetCard(
                 .offset { IntOffset(0, sheet.offset.floatValue.roundToInt()) }
                 .clip(RoundedCornerShape(20.dp))
                 .background(SheetFill)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {},
-                ).nestedScroll(remember(sheet) { SheetScroll(sheet) }),
+                .consumeTaps()
+                .nestedScroll(remember(sheet) { SheetScroll(sheet) }),
     ) {
         Column(
             modifier =

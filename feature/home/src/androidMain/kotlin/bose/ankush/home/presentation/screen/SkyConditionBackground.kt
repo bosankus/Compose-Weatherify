@@ -13,10 +13,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.blur.BlurRadiusSpec
+import androidx.compose.ui.graphics.blur.BlurStop
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
@@ -39,7 +43,11 @@ val SkyCondition.gradient: Brush
 /**
  * Full-bleed home background. A dark gradient shows first. When [photoUrl] is set, Coil
  * hotlinks that URL (the one Unsplash returned). Otherwise Coil loads `drawable/background_<key>`
- * if that resource exists. Soft top and bottom scrims keep type readable.
+ * if that resource exists. The photo is sharp behind the header and blurs towards the bottom, so
+ * it doesn't compete with the forecast cards. Soft top and bottom scrims keep type readable.
+ *
+ * The photo doesn't move while the content scrolls, so the blur is not redrawn on scroll. It
+ * needs Android 13; older versions show the photo sharp throughout.
  */
 @Composable
 fun SkyConditionBackground(
@@ -53,6 +61,7 @@ fun SkyConditionBackground(
             targetState = condition to photoUrl,
             animationSpec = tween(durationMillis = BACKGROUND_FADE_MILLIS),
             label = "skyConditionBackground",
+            modifier = Modifier.blur(blurRadiusSpec = photoBlur),
         ) { (current, url) ->
             Box(
                 modifier =
@@ -218,6 +227,18 @@ private val snowTop = Color(0xFF7E92A6)
 private val snowBottom = Color(0xFF101820)
 private val nightTop = Color(0xFF1A2440)
 private val nightBottom = Color(0xFF05060C)
+
+/** Starts below the header, whose type colour is picked from the sharp photo. */
+private val photoBlur =
+    BlurRadiusSpec.verticalGradient(
+        stops =
+            listOf(
+                BlurStop(fraction = 0f, radius = 0.dp),
+                BlurStop(fraction = 0.30f, radius = 0.dp),
+                BlurStop(fraction = 0.65f, radius = 12.dp),
+                BlurStop(fraction = 1f, radius = 24.dp),
+            ),
+    )
 
 private val topReadabilityScrim =
     Brush.verticalGradient(

@@ -2,19 +2,21 @@
 # SDK
 appAutomotive = "1.7.0"
 compileSdk = "37"
+# Compose 1.13 needs the 37.1 minor release, not just API 37.
+compileSdkMinor = "1"
 minSdk = "28"
 autoMinSdk = "29"
 targetSdk = "37"
 
 # Kotlin / Compose
 kotlin = "2.4.20"
-composeBom = "2026.09.00"
-composeMultiplatform = "1.12.1"
-cmp-runtime = "1.12.1"
-cmp-foundation = "1.12.1"
-cmp-animation = "1.12.1"
-cmp-material3 = "1.9.0"
-cmp-ui = "1.12.1"
+composeBom = "2026.12.00"
+composeMultiplatform = "1.13.0"
+cmp-runtime = "1.13.0"
+cmp-foundation = "1.13.0"
+cmp-animation = "1.13.0"
+cmp-material3 = "1.13.0"
+cmp-ui = "1.13.0"
 cmp-materialIconsExtended = "1.7.3"
 skie = "0.10.15"
 

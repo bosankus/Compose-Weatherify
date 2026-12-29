@@ -39,9 +39,15 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Email
@@ -58,9 +64,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
@@ -70,6 +78,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.blur.BlurRadiusSpec
+import androidx.compose.ui.graphics.blur.BlurStop
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
@@ -86,8 +96,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
@@ -117,8 +125,10 @@ import bose.ankush.auth.generated.resources.login_toggle_to_register_txt
 import bose.ankush.auth.generated.resources.login_welcome_back_title
 import bose.ankush.auth.generated.resources.login_welcome_headline
 import bose.ankush.auth.generated.resources.login_welcome_tagline
+import bose.ankush.commonui.modifier.consumeTaps
 import bose.ankush.commonui.theme.LightSystemBarIcons
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.flow.drop
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.PI
@@ -190,7 +200,8 @@ private fun LoginContent(
 
 /**
  * Today's forest, slowly drifting closer. Until it loads, or when offline, the splash grey
- * deepening downwards, so the first frame matches the system splash exactly.
+ * deepening downwards, so the first frame matches the system splash exactly. On Android 13+
+ * the photo softens behind the copy and buttons.
  */
 @Composable
 private fun ForestBackdrop(
@@ -229,7 +240,10 @@ private fun ForestBackdrop(
                             alpha = photoAlpha
                             scaleX = drift
                             scaleY = drift
-                        },
+                        }
+                        // Inside the drifting layer, so the drift moves the blurred photo
+                        // instead of blurring it again every frame.
+                        .blur(blurRadiusSpec = ForestBlur),
             )
         }
         // Soft at the top for the wordmark, deep at the bottom for the copy and buttons.
@@ -500,8 +514,8 @@ private fun FormSheetBody(
     onModeChange: (LoginMode) -> Unit,
     onSubmit: (email: String, password: String, register: Boolean) -> Unit,
 ) {
-    var email by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
+    val email = rememberTextFieldState()
+    val password = rememberTextFieldState()
     var showPassword by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var shakes by remember { mutableIntStateOf(0) }
@@ -525,16 +539,21 @@ private fun FormSheetBody(
         }
     }
     LaunchedEffect(Unit) { emailFocus.requestFocus() }
+    LaunchedEffect(email, password) {
+        // Any edit clears the error; the first value is the text already there.
+        snapshotFlow { email.text.toString() to password.text.toString() }.drop(1)
+            .collect { error = null }
+    }
 
     val submit: () -> Unit = {
-        val problem = validateLogin(email, password)
+        val problem = validateLogin(email.text.toString(), password.text.toString())
         if (problem != null) {
             error = errors[problem]
             shakes++
         } else if (!isLoading) {
             error = null
             focusManager.clearFocus()
-            onSubmit(email.trim(), password, registering)
+            onSubmit(email.text.trim().toString(), password.text.toString(), registering)
         }
     }
 
@@ -546,11 +565,8 @@ private fun FormSheetBody(
                 .clip(SheetShape)
                 .background(SheetColor)
                 // Swallow taps so they don't reach the scrim and close the sheet.
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {},
-                ).navigationBarsPadding()
+                .consumeTaps()
+                .navigationBarsPadding()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
@@ -594,27 +610,19 @@ private fun FormSheetBody(
                 },
         ) {
             QuietField(
-                value = email,
-                onValueChange = {
-                    email = it
-                    error = null
-                },
+                state = email,
                 icon = { Icon(Icons.Outlined.Email, null, tint = FieldIcon, modifier = Modifier.size(18.dp)) },
                 placeholder = stringResource(Res.string.login_email_label),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                 modifier = Modifier.focusRequester(emailFocus),
             )
             QuietField(
-                value = password,
-                onValueChange = {
-                    password = it
-                    error = null
-                },
+                state = password,
                 icon = { Icon(Icons.Outlined.Lock, null, tint = FieldIcon, modifier = Modifier.size(18.dp)) },
                 placeholder = stringResource(Res.string.login_password_label),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = { submit() }),
-                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                onKeyboardAction = { submit() },
+                obfuscation = if (showPassword) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
                 trailing = {
                     Text(
                         text =
@@ -668,30 +676,23 @@ private fun FormSheetBody(
     }
 }
 
-/** Low-contrast field: a faint fill, a glyph, no underline. */
+/**
+ * Low-contrast field: a faint fill, a glyph, no underline. With an [obfuscation] mode it is a
+ * password field, which also blocks copying the text.
+ */
 @Composable
 private fun QuietField(
-    value: String,
-    onValueChange: (String) -> Unit,
+    state: TextFieldState,
     icon: @Composable () -> Unit,
     placeholder: String,
     keyboardOptions: KeyboardOptions,
     modifier: Modifier = Modifier,
-    keyboardActions: KeyboardActions = KeyboardActions.Default,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
+    onKeyboardAction: KeyboardActionHandler? = null,
+    obfuscation: TextObfuscationMode? = null,
     trailing: @Composable (() -> Unit)? = null,
 ) {
-    BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        singleLine = true,
-        textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
-        cursorBrush = SolidColor(Color.White),
-        keyboardOptions = keyboardOptions,
-        keyboardActions = keyboardActions,
-        visualTransformation = visualTransformation,
-        modifier = modifier.fillMaxWidth(),
-        decorationBox = { inner ->
+    val decorator =
+        TextFieldDecorator { inner ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -704,15 +705,39 @@ private fun QuietField(
             ) {
                 icon()
                 Box(Modifier.weight(1f)) {
-                    if (value.isEmpty()) {
+                    if (state.text.isEmpty()) {
                         Text(placeholder, color = Color.White.copy(alpha = 0.45f), fontSize = 16.sp)
                     }
                     inner()
                 }
                 trailing?.invoke()
             }
-        },
-    )
+        }
+    val textStyle = TextStyle(color = Color.White, fontSize = 16.sp)
+    val cursorBrush = SolidColor(Color.White)
+    if (obfuscation == null) {
+        BasicTextField(
+            state = state,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            textStyle = textStyle,
+            cursorBrush = cursorBrush,
+            keyboardOptions = keyboardOptions,
+            onKeyboardAction = onKeyboardAction,
+            modifier = modifier.fillMaxWidth(),
+            decorator = decorator,
+        )
+    } else {
+        BasicSecureTextField(
+            state = state,
+            textStyle = textStyle,
+            cursorBrush = cursorBrush,
+            keyboardOptions = keyboardOptions,
+            onKeyboardAction = onKeyboardAction,
+            modifier = modifier.fillMaxWidth(),
+            decorator = decorator,
+            textObfuscationMode = obfuscation,
+        )
+    }
 }
 
 // endregion
@@ -843,6 +868,17 @@ private val SplashGrey = Color(0xFF616761)
 private val SplashGreyDeep = Color(0xFF454A45)
 private val SplashGreyNight = Color(0xFF232623)
 
+/** Sharp canopy, soft forest floor behind the headline and buttons. */
+private val ForestBlur =
+    BlurRadiusSpec.verticalGradient(
+        stops =
+            listOf(
+                BlurStop(fraction = 0f, radius = 0.dp),
+                BlurStop(fraction = 0.45f, radius = 0.dp),
+                BlurStop(fraction = 0.75f, radius = 14.dp),
+                BlurStop(fraction = 1f, radius = 28.dp),
+            ),
+    )
 private val SheetColor = Color(0xF21B1E1B)
 private val ButtonInk = Color(0xFF10241A)
 private val FieldIcon = Color.White.copy(alpha = 0.5f)
