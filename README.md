@@ -4,7 +4,7 @@
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.4.10-7F52FF?style=flat&logo=kotlin&logoColor=white)
 ![AGP](https://img.shields.io/badge/AGP-9.3.1-3DDC84?style=flat&logo=android&logoColor=white)
 ![Gradle](https://img.shields.io/badge/Gradle-9.6.1-02303A?style=flat&logo=gradle&logoColor=white)
-![Compose Multiplatform](https://img.shields.io/badge/Compose%20Multiplatform-1.12.0--beta03-4285F4?style=flat&logo=jetpackcompose&logoColor=white)
+![Compose Multiplatform](https://img.shields.io/badge/Compose%20Multiplatform-1.13.0-4285F4?style=flat&logo=jetpackcompose&logoColor=white)
 ![Android](https://img.shields.io/badge/Min%20SDK-28%20(Pie)-3DDC84?style=flat&logo=android&logoColor=white)
 ![iOS](https://img.shields.io/badge/iOS-arm64%20%2B%20Simulator-000000?style=flat&logo=apple&logoColor=white)
 ![Version](https://img.shields.io/badge/Version-1.1-0078D4?style=flat)
@@ -294,25 +294,25 @@ Versions below are taken from `gradle/libs.versions.toml` (and the Gradle Wrappe
 
 ### Build
 
-| Tool | Version | Purpose |
-|---|---|---|
-| Kotlin | `2.4.10` | Language + KMP / Compose compiler plugins |
-| Android Gradle Plugin | `9.3.1` | Android / KMP Android library builds |
-| Gradle | `9.6.1` | Build system (Wrapper) |
-| KSP | `2.3.9` | Kotlin Symbol Processing (Room, Hilt) |
-| Compose Multiplatform plugin | `1.12.0-beta03` | Shared Compose UI plugin |
+| Tool                         | Version  | Purpose                                   |
+|------------------------------|----------|-------------------------------------------|
+| Kotlin                       | `2.4.10` | Language + KMP / Compose compiler plugins |
+| Android Gradle Plugin        | `9.3.1`  | Android / KMP Android library builds      |
+| Gradle                       | `9.6.1`  | Build system (Wrapper)                    |
+| KSP                          | `2.3.9`  | Kotlin Symbol Processing (Room, Hilt)     |
+| Compose Multiplatform plugin | `1.13.0` | Shared Compose UI plugin                  |
 
 ### UI
 
-| Library | Version | Purpose |
-|---|---|---|
-| Jetpack Compose BOM | `2026.06.01` | Declarative UI framework |
-| Compose Multiplatform | `1.12.0-beta03` | Shared Compose UI for KMP modules, incl. `:app:iosApp`'s `ComposeUIViewController` |
-| Material 3 (CMP) | `1.9.0` | Design system + dynamic theming (`cmp-material3`) |
-| Navigation 3 (`androidx.navigation3`) | `1.1.5` | Type-safe backstack + `NavDisplay`/`entryProvider` |
-| Lifecycle ViewModel Nav3 | `2.11.0` | ViewModel scoping for Nav3 entries |
-| Coil 3 Compose | `3.5.0` | Async image loading in `:feature:home` (KMP) |
-| Splash Screen API | `1.2.0` | Android 12+ splash screen |
+| Library                               | Version      | Purpose                                                                            |
+|---------------------------------------|--------------|------------------------------------------------------------------------------------|
+| Jetpack Compose BOM                   | `2026.12.00` | Declarative UI framework                                                           |
+| Compose Multiplatform                 | `1.13.0`     | Shared Compose UI for KMP modules, incl. `:app:iosApp`'s `ComposeUIViewController` |
+| Material 3 (CMP)                      | `1.13.0`     | Design system + dynamic theming (`cmp-material3`)                                  |
+| Navigation 3 (`androidx.navigation3`) | `1.1.5`      | Type-safe backstack + `NavDisplay`/`entryProvider`                                 |
+| Lifecycle ViewModel Nav3              | `2.11.0`     | ViewModel scoping for Nav3 entries                                                 |
+| Coil 3 Compose                        | `3.5.0`      | Async image loading in `:feature:home` (KMP)                                       |
+| Splash Screen API                     | `1.2.0`      | Android 12+ splash screen                                                          |
 
 ### Architecture & DI
 
@@ -431,7 +431,7 @@ This is a known gap, not a design choice — treat the Testing table above as th
    ```
 
 > **Minimum Android version:** API 28 (Android 9 Pie)
-> **Compile / Target SDK:** 37
+> **Compile SDK:** 37.1 · **Target SDK:** 37
 
 ### iOS
 
