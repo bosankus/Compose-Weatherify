@@ -1,8 +1,8 @@
 [![CI](https://github.com/bosankus/Compose-Weatherify/actions/workflows/ci.yml/badge.svg)](https://github.com/bosankus/Compose-Weatherify/actions/workflows/ci.yml)
 [![Dependency Updates](https://github.com/bosankus/Compose-Weatherify/actions/workflows/check-dependency-updates.yml/badge.svg)](https://github.com/bosankus/Compose-Weatherify/actions/workflows/check-dependency-updates.yml)
 [![Codacy Badge](https://app.codacy.com/project/badge/Grade/dda6430161e146518704730d9916dba7)](https://www.codacy.com/gh/bosankus/Compose-Weatherify/dashboard?utm_source=github.com&utm_medium=referral&utm_content=bosankus/Compose-Weatherify&utm_campaign=Badge_Grade)
-![Kotlin](https://img.shields.io/badge/Kotlin-2.4.10-7F52FF?style=flat&logo=kotlin&logoColor=white)
-![AGP](https://img.shields.io/badge/AGP-9.3.1-3DDC84?style=flat&logo=android&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Kotlin-2.4.20-7F52FF?style=flat&logo=kotlin&logoColor=white)
+![AGP](https://img.shields.io/badge/AGP-9.4.1-3DDC84?style=flat&logo=android&logoColor=white)
 ![Gradle](https://img.shields.io/badge/Gradle-9.6.1-02303A?style=flat&logo=gradle&logoColor=white)
 ![Compose Multiplatform](https://img.shields.io/badge/Compose%20Multiplatform-1.13.0-4285F4?style=flat&logo=jetpackcompose&logoColor=white)
 ![Android](https://img.shields.io/badge/Min%20SDK-28%20(Pie)-3DDC84?style=flat&logo=android&logoColor=white)
@@ -11,7 +11,11 @@
 
 # Weatherify
 
-A production-grade **Kotlin Multiplatform** weather app built with **Compose Multiplatform** and **Clean Architecture** (MVI in the home and settings features), shipping to both **Android** (`:app:androidApp`) and **iOS** (`:app:iosApp`, via a native SwiftUI host). It shows real-time weather, air quality data, saved locations, and sunrise/sunset animations — with multi-language support and an in-app premium upgrade flow.
+A production-grade **Kotlin Multiplatform** weather app built with **Clean Architecture** and
+**MVI**. One shared Kotlin core serves an **Android** app drawn with Jetpack Compose
+(`:app:androidApp`), an **iOS** app drawn with SwiftUI (`:app:iosApp`), and a **Wear OS** companion
+(`:app:wearApp`). It shows real-time weather, air quality, saved places and an on-device AI summary,
+with multi-language support and an in-app premium upgrade.
 
 [![Download APK](https://img.shields.io/badge/Download%20Latest%20APK-22272E.svg?style=for-the-badge&logo=android&logoColor=47954A)](https://github.com/bosankus/Compose-Weatherify/releases/latest)
 
@@ -19,243 +23,249 @@ A production-grade **Kotlin Multiplatform** weather app built with **Compose Mul
 
 ## Features
 
-| Category | Details |
-|---|---|
-| **Weather** | Current conditions, feels-like temp, humidity, wind speed (`:feature:home`) |
-| **Air Quality** | Real-time AQI with pollutant details (`:feature:home`) |
-| **Location** | GPS-based auto-detection with fallback, saved locations list, and place search (`:feature:finder`) |
-| **Sunrise/Sunset** | Custom animated sunrise/sunset arc, colors centralized in `:common-ui`'s `theme/Color.kt` (`:common-ui` module) |
-| **Multi-language** | English, Bengali (বাংলা), Hindi (हिन्दी), Kannada (ಕನ್ನಡ), Malayalam (മലയാളം), Tamil (தமிழ்), Telugu (తెలుగు), Hebrew (עברית) via Per-App Language API (`:feature:language` KMP module) |
-| **Premium** | In-app purchase flow via Razorpay, surfaced as a bottom sheet inside Settings (Android only — see [Module Architecture](#module-architecture)) |
-| **Notifications** | Firebase Cloud Messaging (FCM) push notifications (Android) |
-| **In-App Updates** | Google Play in-app update prompts (`InAppUpdateManager`, Android only) |
-| **Remote Config** | Server-driven feature flags gating the home experience (Firebase Remote Config, iOS + Android) |
-| **Location** | Retrying, timeout-bounded GPS fetch (`DeviceLocationClient`/`IosLocationClient`, 2 retries, 8s timeout, staleness/accuracy checks) with a shared `expect`/`actual RequestLocationPermission` API |
-| **iOS App** | Native SwiftUI host (`:app:iosApp`) embedding the shared Compose UI via `ComposeUIViewController`, sharing every feature/domain module with Android |
-| **Theming** | Material 3 + dynamic color + dark/light mode |
+| Category            | Details                                                                                                                                                         |
+|---------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **Weather**         | Current conditions, hourly and daily forecast, and weather alerts, shown from the local cache first (`:feature:home`)                                           |
+| **Air Quality**     | Real-time AQI with pollutant details (`:feature:home`)                                                                                                          |
+| **AI Summary**      | Short forecast summary generated on the device: Gemini Nano through ML Kit on Android, Apple Foundation Models on iOS 26+. Hidden where the device has no model |
+| **Places**          | Saved places, place search and a map (`:feature:home`, `:feature:finder`)                                                                                       |
+| **Location**        | GPS with a recent-fix shortcut, a timeout and one retry (`DeviceLocationClient` / `IosLocationClient`)                                                          |
+| **Photo backdrops** | Unsplash photos behind the home and sign-in screens                                                                                                             |
+| **Multi-language**  | English, Bengali (বাংলা), Hindi (हिन्दी), Kannada (ಕನ್ನಡ), Malayalam (മലയാളം), Tamil (தமிழ்), Telugu (తెలుగు), Hebrew (עברית) (`:feature:language`)                            |
+| **Account**         | Sign-in, profile photo and account deletion. Tokens are DPoP-bound to a hardware-backed key (Android Keystore / Secure Enclave)                                 |
+| **Premium**         | In-app purchase through Razorpay on Android and iOS (`:feature:payment`)                                                                                        |
+| **Notifications**   | Firebase Cloud Messaging on Android and iOS                                                                                                                     |
+| **Remote Config**   | Server-driven feature flags for the home experience (Android and iOS)                                                                                           |
+| **In-App Updates**  | Google Play update prompts (`InAppUpdateManager`, Android only)                                                                                                 |
+| **Wear OS**         | Current weather, hourly dial, week view and alerts, synced from the phone over the Wearable Data Layer                                                          |
+| **Theming**         | Material 3, dynamic color, dark and light mode on Android                                                                                                       |
+
+### Visual effects and Android versions
+
+The Android UI uses the Compose 1.13 blur APIs. Each effect has a plain fallback, so nothing is
+hidden on older devices.
+
+| Effect                                                   | Where                                     | Needs               | On older versions           |
+|----------------------------------------------------------|-------------------------------------------|---------------------|-----------------------------|
+| Progressive blur (`Modifier.blur` with `BlurRadiusSpec`) | Lower part of the home and sign-in photos | Android 13 (API 33) | The photo stays sharp       |
+| Blur behind dialogs (`blurBehindDialogProperties()`)     | Log out and delete account dialogs        | Android 12 (API 31) | The usual dimmed background |
 
 ---
 
 ## Module Architecture
 
-The project is split into clearly bounded Gradle modules. Everything except `:app:androidApp`, `:app:iosApp`, and `:app:wearApp` is a **Kotlin Multiplatform (KMP)** module (`org.jetbrains.kotlin.multiplatform` + `com.android.kotlin.multiplatform.library` plugins) with `commonMain`/`androidMain`/`iosMain` source sets — every shared module compiles for both `iosArm64` and `iosSimulatorArm64` (no `iosX64`; Compose Multiplatform dropped Intel-simulator artifacts at 1.11.0). `:app` used to be a single Android module; it's now two thin platform hosts sitting on top of the same KMP module graph:
+The app hosts are thin: they choose Koin modules, pass in platform config and host the root UI.
+Almost everything else is a **Kotlin Multiplatform (KMP)** module
+(`org.jetbrains.kotlin.multiplatform` + `com.android.kotlin.multiplatform.library`) compiled for
+Android, `iosArm64` and `iosSimulatorArm64`.
 
-- **`:app:androidApp`** — plain Android application module, the only place **Hilt** is used (for `AppPermissionViewModel`). `WeatherifyApplication` boots Koin via `initKoin()`, and `MainActivity` hosts the shared UI through `AppNavigation(...)`.
-- **`:app:iosApp`** — a KMP module (Android/Hilt-free) that builds a static Kotlin/Native framework named `ComposeApp`, plus an Xcode project (`iosApp.xcodeproj`/`.xcworkspace`, CocoaPods `Podfile`, `project.yml` for XcodeGen). `Koin.kt`'s `startWeatherifyKoin()` (Swift sees it as `KoinKt.startWeatherifyKoin()` — Kotlin/Native's Obj-C exporter renames `init*` functions to avoid clashing with Obj-C's `init` convention) boots the same Koin module graph as Android, minus Hilt. `MainViewController.kt` is the Compose entry point (`ComposeUIViewController { ... }`), invoked from `iOSApp.swift`/`ContentView.swift` in the native `iosApp/` Swift package.
-- **`:app:wearApp`** — Wear OS companion application module (Wear Compose Material3 + Nav3). Present in the Gradle graph and source tree; product scope / store readiness is still TBD — see [What's Next](#whats-next).
+**Apps**
 
-The phone/tablet hosts (`:app:androidApp` and `:app:iosApp`) depend on the exact same set of KMP modules — `:common-ui`, `:navigation`, `:storage`, `:network`, and every `:feature:*` module — so nearly all app logic (including the entire `AppContent`/toast/auth/navigation composition) is shared, not duplicated; only the platform shell (Activity vs. `UIViewController`, Hilt vs. none, Razorpay checkout which is Android-only) differs. Every KMP module uses **Koin**; only `:app:androidApp` additionally uses Hilt, bridged in via Koin-Hilt adapter modules. Navigation itself lives in its own KMP module, `:navigation`, which sits directly below both app hosts and aggregates every feature module.
+| Module             | What it is                                                                                                                                      |
+|--------------------|-------------------------------------------------------------------------------------------------------------------------------------------------|
+| `:app:androidApp`  | Phone app. `WeatherifyApplication` starts Koin, `MainActivity` hosts `AppNavigation(...)`. Also holds FCM, in-app updates and Razorpay checkout |
+| `:app:iosApp`      | Builds the static `ComposeApp` framework and the Xcode project around it. The UI is **all SwiftUI**; no Compose screen is hosted on iOS         |
+| `:app:wearApp`     | Wear OS companion (Wear Compose Material 3 + Navigation 3). The phone fetches, the watch displays                                               |
+| `:automotive`      | Android Automotive experiment that lists nearby parking from OpenStreetMap. Standalone: it does not use the shared core yet                     |
+| `:baselineprofile` | Baseline profile generator and startup benchmark for `:app:androidApp`                                                                          |
+
+**Shared modules**
+
+| Module               | What it holds                                                                            |
+|----------------------|------------------------------------------------------------------------------------------|
+| `:feature:home`      | Weather, air quality, alerts, places map, nearby events, AI summary, account photo       |
+| `:feature:settings`  | Settings, profile, account deletion, premium plan sheet                                  |
+| `:feature:auth`      | Sign-in, `AuthViewModel`, daily backdrop photo                                           |
+| `:feature:payment`   | Orders, payment verification, premium status                                             |
+| `:feature:finder`    | Saved locations and place search                                                         |
+| `:feature:language`  | Language picker and locale switching                                                     |
+| `:navigation`        | Navigation 3 host, tabs and permission flows (used by Android)                           |
+| `:routing`           | `@Serializable` route keys                                                               |
+| `:common-ui`         | Theme, toast, shimmer, in-app web view, shared modifiers                                 |
+| `:network`           | Ktor client, API services, auth and DPoP                                                 |
+| `:storage`           | Room, DataStore, encrypted token storage                                                 |
+| `:token-storage-api` | Interfaces only (`TokenStorage`, `DpopKey`), so `:network` does not depend on `:storage` |
+| `:analytics`         | Analytics events and error reporting                                                     |
 
 ```mermaid
 graph TD
-    subgraph ANDROID["🟦 :app:androidApp  (Android, Hilt + Koin)"]
-        A["WeatherifyApplication\nMainActivity\nAppPermissionViewModel"]
-    end
-
-    subgraph IOS["🍎 :app:iosApp  (KMP → iosArm64/iosSimulatorArm64, Koin)"]
-        AI["MainViewController (ComposeUIViewController)\nKoin.kt — startWeatherifyKoin()\nSwift host: iOSApp.swift / ContentView.swift"]
-    end
-
-    subgraph NAV["🟫 :navigation  (KMP, Koin)"]
-        N["AppNavigation / AppNavHost - Nav3\nAppNavigator / rememberAppNavigationState\nRoutes / AppBottomBar\nplatform/ (permissions, back-press) actuals"]
-    end
-
-    subgraph HOME["🟨 :feature:home  (KMP, Koin, MVI)"]
-        I["HomeRoute / HomeViewModel\nHomeReducer / HomeIntent / HomeAction / HomeEffect\nGetWeatherReport / GetAirQuality / RefreshWeatherReport\nWeatherRepositoryImpl / DeviceLocationClient (Android) / IosLocationClient (iOS)"]
-    end
-
-    subgraph SETTINGS["⚙️ :feature:settings  (KMP, Koin, MVI)"]
-        J["SettingsFeatureRoute / SettingsViewModel (internal)\nSettingsReducer / SettingsIntent / SettingsAction\nOwn composeResources strings (8 locales)"]
-    end
-
-    subgraph COMMON["🟩 :common-ui  (KMP, Koin)"]
-        B["InAppWebView\nServiceSubscriptionBottomSheet\nSunrise/Sunset Canvas Animation (theme/Color.kt)\nNotificationToast\nDateFormatter"]
-    end
-
-    subgraph AUTH["🟦 :feature:auth  (KMP, Koin)"]
-        H["LoginScreen\nAuthViewModel\nDeviceInfoProvider\ndomain-only, no data layer"]
-    end
-
-    subgraph PAYMENT["🟨 :feature:payment  (KMP, Koin)"]
-        C["PaymentViewModel\nCreateOrderUseCase\nVerifyPaymentUseCase\nPremiumStore\nRazorpay checkout (Android host only)"]
-    end
-
-    subgraph NETWORK["🟧 :network  (KMP, Koin)"]
-        D["Ktor Client\nWeatherApi\nKotlinx Serialization"]
-    end
-
-    subgraph STORAGE["🟥 :storage  (KMP, Koin)"]
-        E["Room Database\nDataStore Preferences (incl. location prefs)\nWeatherDao\nEncryptedTokenStorage (Keychain on iOS via CFDictionary)"]
-    end
-
-    subgraph LANGUAGE["🟪 :feature:language  (KMP, Koin)"]
-        F["LanguageScreen\nLocaleHelper"]
-    end
-
-    subgraph FINDER["🔍 :feature:finder (KMP, Koin)"]
-        G["SavedLocationsScreen\nPlaceSearchDialog\nGetSavedLocationsUseCase\nFinderRepository / Impl"]
-    end
+   ANDROID["🟦 :app:androidApp\nJetpack Compose"]
+   IOS["🍎 :app:iosApp\nSwiftUI via SKIE"]
+   WEAR["⌚ :app:wearApp\nWear Compose"]
+   NAV[":navigation"]
+   ROUTING[":routing"]
+   HOME[":feature:home"]
+   SETTINGS[":feature:settings"]
+   AUTH[":feature:auth"]
+   PAYMENT[":feature:payment"]
+   FINDER[":feature:finder"]
+   LANGUAGE[":feature:language"]
+   COMMON[":common-ui"]
+   NETWORK[":network"]
+   STORAGE[":storage"]
+   TOKENS[":token-storage-api"]
 
     ANDROID --> NAV
-    ANDROID --> HOME
-    ANDROID --> SETTINGS
-    ANDROID --> COMMON
-    ANDROID --> AUTH
-    ANDROID --> PAYMENT
-    ANDROID --> NETWORK
-    ANDROID --> STORAGE
-    ANDROID --> LANGUAGE
-    ANDROID --> FINDER
     IOS --> NAV
-    IOS --> HOME
-    IOS --> SETTINGS
-    IOS --> COMMON
-    IOS --> AUTH
-    IOS --> PAYMENT
-    IOS --> NETWORK
-    IOS --> STORAGE
-    IOS --> LANGUAGE
-    IOS --> FINDER
+   WEAR --> NETWORK
+   WEAR --> STORAGE
+   NAV --> ROUTING
     NAV --> HOME
     NAV --> SETTINGS
-    NAV --> COMMON
     NAV --> AUTH
     NAV --> PAYMENT
+   NAV --> FINDER
     NAV --> LANGUAGE
-    NAV --> FINDER
-    SETTINGS --> COMMON
-    SETTINGS --> PAYMENT
-    SETTINGS --> NETWORK
+   HOME --> FINDER
+   HOME --> COMMON
     HOME --> NETWORK
     HOME --> STORAGE
-    HOME --> COMMON
-    FINDER --> NETWORK
-    FINDER --> PAYMENT
-    FINDER --> COMMON
+   SETTINGS --> PAYMENT
+   SETTINGS --> COMMON
+   SETTINGS --> NETWORK
+   AUTH --> COMMON
+   AUTH --> NETWORK
     PAYMENT --> NETWORK
     PAYMENT --> STORAGE
-    AUTH --> NETWORK
-    NETWORK --> STORAGE
+   FINDER --> COMMON
+   FINDER --> NETWORK
+   FINDER --> STORAGE
+   LANGUAGE --> COMMON
+   NETWORK --> TOKENS
+   STORAGE --> TOKENS
 ```
 
-> **DI note:** `:app:androidApp` uses Hilt only for `AppPermissionViewModel`. Every KMP module (`:navigation`, `:feature:home`, `:feature:settings`, `:common-ui`, `:feature:*`, `:network`, `:storage`, `:app:iosApp`) uses Koin internally. On Android, `WeatherifyApplication.initKoin()` registers the module graph and `app/androidApp/.../di/NetworkModule.kt` / `di/StorageModule.kt` bridge Koin-registered network/storage dependencies into Hilt; `di/PaymentKoinModule.kt` is itself a **Koin** module (`appPaymentKoinModule`, despite the name) providing `PaymentConfig`. On iOS, `app/iosApp/.../Koin.kt`'s `startWeatherifyKoin()` registers the identical module list (minus the Hilt bridge) and substitutes a stub `PaymentConfig` with a blank `razorpayKey` since Razorpay is Android-only — `PaymentViewModel` already guards on a blank key.
+> Left out to keep the graph readable: `:analytics`, which most modules use; the phone hosts' direct
+> dependencies on the feature and core modules; and `:automotive` and `:baselineprofile`, which use no
+> shared module.
+
+**Dependency injection** is **Koin** everywhere. On Android, `WeatherifyApplication.initKoin()`
+lists the modules. On iOS, `startWeatherifyKoin()` in `Koin.kt` lists the same shared modules plus
+the Swift-backed ones (Foundation Models, push tokens).
+
+**How SwiftUI reaches the shared code:** each iOS screen has one controller in its feature's
+`iosMain` (`HomeScreenController`, `SettingsScreenController`, `LanguageScreenController`,
+`LoginScreenController`). It owns the shared ViewModels and exposes one UI
+state. [SKIE](https://skie.touchlab.co/) turns that `StateFlow` into a Swift `AsyncSequence`.
 
 ---
 
 ## Project Structure
 
-The app hosts live side by side under `app/`, each with its own Gradle build script:
-
 ```text
-app/
-├── androidApp/                             — plain Android application module (Hilt + Koin)
-│   ├── build.gradle.kts
-│   ├── google-services.json                — Firebase config (Analytics/FCM), not committed
-│   ├── proguard-rules.pro
-│   └── src/main/
-│       ├── AndroidManifest.xml
-│       ├── java/bose/ankush/weatherify/
-│       │   ├── WeatherifyApplication.kt    — initKoin() + Hilt @HiltAndroidApp
-│       │   ├── base/
-│       │   │   ├── common/InAppUpdateManager.kt
-│       │   │   └── notification/           — NotificationHelper, WeatherifyMessagingService (FCM)
-│       │   ├── di/                         — Hilt/Koin bridge modules
-│       │   │   ├── AppModule.kt
-│       │   │   ├── NetworkModule.kt        — bridges Koin-registered network deps into Hilt
-│       │   │   ├── StorageModule.kt        — bridges Koin-registered storage deps into Hilt
-│       │   │   └── PaymentKoinModule.kt    — Koin module providing PaymentConfig (name is legacy)
-│       │   └── presentation/
-│       │       └── MainActivity.kt         — hosts AppNavigation(...) via setContent
-│       └── res/                            — launcher icons, per-locale strings, splash/theme XML
-│
-└── iosApp/                                 — KMP module (iosArm64 + iosSimulatorArm64, Koin only)
-    ├── build.gradle.kts
-    ├── iosApp.podspec
-    ├── Podfile / Podfile.lock              — CocoaPods deps (Firebase, Razorpay)
-    ├── project.yml                         — XcodeGen source of truth for the Xcode project
-    ├── iosApp.xcodeproj/ , iosApp.xcworkspace/   — generated by `xcodegen generate` (gitignored)
-    ├── src/iosMain/kotlin/bose/ankush/iosapp/
-    │   ├── Koin.kt                         — startWeatherifyKoin(), exported to Swift as KoinKt.startWeatherifyKoin()
-    │   ├── MainViewController.kt           — ComposeUIViewController { ... } entry point
-    │   └── payment/RazorpayCheckoutBridge.kt
-    └── iosApp/                             — native Swift package (Xcode target root)
-        ├── iOSApp.swift                    — @main App, calls FirebaseApp.configure()
-        ├── ContentView.swift               — hosts MainViewController via UIViewControllerRepresentable
-        ├── GoogleService-Info.plist        — Firebase config (Remote Config), not committed
-        ├── Info.plist
-        └── Assets.xcassets/
-
-└── wearApp/                                — Wear OS companion module (Wear Compose; product scope TBD)
-    ├── build.gradle.kts
-    └── src/main/                           — WeatherifyWearApplication, Wear screens, Data Layer sync
+Compose-Weatherify/
+├── app/
+│   ├── androidApp/                         — Android phone app
+│   │   └── src/main/java/bose/ankush/weatherify/
+│   │       ├── WeatherifyApplication.kt    — starts Koin, Crashlytics, notification channels
+│   │       ├── base/                       — in-app updates, logging, FCM
+│   │       ├── di/                         — app-level Koin modules (keys, push, notifications)
+│   │       └── presentation/MainActivity.kt
+│   ├── iosApp/
+│   │   ├── project.yml                     — XcodeGen source of truth for the Xcode project
+│   │   ├── KotlinMultiplatformLinkedPackage/ — generated Swift package that links Firebase and Razorpay
+│   │   ├── src/iosMain/kotlin/             — Koin.kt, AppSession.kt, Razorpay bridge, account pushes
+│   │   ├── iosApp/                         — SwiftUI app: Home/, Login/, Settings/, AI/, Push/
+│   │   └── NotificationService/            — extension that adds pictures to notifications
+│   └── wearApp/                            — Wear OS app
+├── automotive/                             — Android Automotive experiment
+├── baselineprofile/                        — baseline profile generator and startup benchmark
+├── feature/                                — auth, finder, home, language, payment, settings
+├── navigation/  routing/  common-ui/       — shared UI and navigation
+├── network/  storage/  token-storage-api/  — shared data layer
+├── analytics/
+├── config/                                 — detekt rules and per-module baselines
+├── docs/blog/                              — articles about this codebase
+└── gradle/libs.versions.toml               — every version, including SDK levels
 ```
 
-> `iosApp/Pods/`, both app modules' `build/`, and `androidApp/release/` are build outputs — not checked in. See [Setup & Installation](#setup--installation) for how to regenerate the iOS project (`xcodegen generate` + `pod install`).
+> `iosApp.xcodeproj` is generated by XcodeGen and is not checked in.
+> See [Setup & Installation](#setup--installation).
+
+**Further reading**
+
+- [Taking a 4-year-old Android app to Kotlin Multiplatform](docs/blog/kmp-core-architecture.md)
+- [KMP in practice, Part 6: Wear OS on a shared core](docs/blog/part-6-wear-os.md)
 
 ---
 
 ## Clean Architecture
 
-Each feature is structured across three layers, with dependency arrows pointing **inward** — the domain layer has zero Android or framework dependencies. `:feature:home`, `:feature:finder`, and `:feature:payment` follow this strictly with a full `domain/` + `data/` split (repository interfaces vs. impls, use cases, mappers). `:feature:home` and `:feature:settings` additionally follow an **MVI** pattern in their presentation layer (`Intent` → `Reducer` → `State`/`Effect`) rather than plain imperative state updates; in both, the `ViewModel`/`Reducer`/`Action`/`State` types are `internal` and only a single public `*FeatureRoute` composable is exposed. `:feature:auth` is lighter-weight: it only defines a `domain/DeviceInfoProvider` interface with a platform-specific implementation wired directly through Koin — there is no separate `data/` package for auth.
+Features are split into three layers with dependencies pointing **inward**. `:feature:home`,
+`:feature:finder` and `:feature:payment` have a full `domain/` + `data/` split: repository
+interfaces and use cases on one side, implementations and mappers on the other. `:feature:settings`
+and `:feature:auth` have a small `domain/` package and use the repositories in `:network`.
+
+Presentation is unidirectional: an `Intent` goes in, the ViewModel exposes one `State`, and one-shot
+events leave as an `Effect`. Home and settings also put every state change through a pure `Reducer`,
+which runs as a plain `commonTest`.
 
 ```mermaid
 graph LR
     subgraph Presentation["🎨 Presentation Layer"]
-        UI["Compose Screens\n(HomeRoute, SavedLocationsScreen\nSettingsFeatureRoute, LoginScreen, LanguageScreen)"]
-        VM["ViewModels (internal)\n(HomeViewModel [MVI], PaymentViewModel\nAuthViewModel, SettingsViewModel [MVI])"]
-        UI -- "UI Events / Intents" --> VM
-        VM -- "UI State (StateFlow)" --> UI
+       UI["Jetpack Compose (Android)\nSwiftUI + screen controllers (iOS)"]
+       VM["Shared ViewModels\n(HomeViewModel, SettingsViewModel\nAuthViewModel, PaymentViewModel...)"]
+       UI -- " Intents " --> VM
+       VM -- " State (StateFlow) " --> UI
     end
 
     subgraph Domain["🧠 Domain Layer"]
-        UC["Use Cases\n(GetWeatherReport, GetAirQuality, RefreshWeatherReport\nGetSavedLocationsUseCase\nCreateOrderUseCase, VerifyPaymentUseCase...)"]
-        REPO_IF["Repository Interfaces\n(WeatherRepository, FinderRepository, PaymentRepository...)"]
+       UC["Use Cases\n(ObserveHomeWeather, SummarizeWeather\nGetSavedLocationsUseCase\nCreateOrderUseCase, VerifyPaymentUseCase...)"]
+       REPO_IF["Repository Interfaces\n(WeatherRepository, FinderRepository, PaymentRepository)"]
         UC --> REPO_IF
     end
 
     subgraph Data["💾 Data Layer"]
-        REPO_IMPL["Repository Impls\n(WeatherRepositoryImpl, FinderRepositoryImpl\nPaymentRepositoryImpl)"]
-        MAPPER["Mappers\n(Network → Storage\nStorage → Domain)"]
-        REPO_IMPL --> MAPPER
+       REPO_IMPL["Repository Impls + Mappers"]
     end
 
     subgraph External["🌐 External Sources"]
         NET[":network\nKtor + Androidplay Weather API"]
-        DB[":storage\nRoom DB + DataStore"]
-        PAY["Razorpay SDK"]
+       DB[":storage\nRoom + DataStore"]
     end
 
     VM -- "calls" --> UC
-    UC -- "calls" --> REPO_IF
     REPO_IF -. "implemented by" .-> REPO_IMPL
     REPO_IMPL --> NET
     REPO_IMPL --> DB
-    REPO_IMPL --> PAY
 ```
 
 ---
 
 ## Navigation (Navigation 3)
 
-Navigation lives in its own KMP module, **`:navigation`** (package `bose.ankush.navigation`), not inside either app host. It runs on **Jetpack Navigation 3** (`androidx.navigation3`), not the older `NavHost`/`NavController` API. `AppNavigation.kt` builds an `entryProvider`, and `AppNavHost.kt` renders it through `NavDisplay` on Android (via an `expect`/`actual` — the Android `actual` in `AppNavHost.android.kt` uses `navigation3-ui` directly, since it has no iOS artifact yet; iOS gets a custom renderer in `AppNavHost.ios.kt` that now uses `key()` instead of `Crossfade` to avoid composing outgoing/incoming entries with identical keys simultaneously). Backstack state is driven by a custom `AppNavigator` class / `rememberAppNavigationState()` wrapper, both in `AppNavigator.kt` — `AppNavigator` was refactored to only decorate the *active* tab's backstack, fixing a "Key was used multiple times" crash from `SaveableStateHolder` across multiple bottom-bar tabs. Routes are `@Serializable` `NavKey` objects defined in `Routes.kt`. The bottom bar (`AppBottomBar.kt`, also in `:navigation`) drives three top-level tabs: Home, Saved Locations, and Settings. `:app:androidApp`'s `MainActivity` and `:app:iosApp`'s `MainViewController` each just call `bose.ankush.navigation.AppNavigation(...)` inside their Compose entry point.
+Android navigation lives in **`:navigation`** and runs on **Jetpack Navigation 3**.
+`AppNavigation.kt` builds the `entryProvider` and `AppNavHost` renders it with `NavDisplay`.
+`AppNavigator` keeps one back stack per top-level route. Route keys are `@Serializable` `NavKey`s in
+`:routing`, so features never import each other's screens. `MainActivity` passes the screen content
+in through small factory interfaces such as `HomeTabContentFactory`.
 
-`:navigation`'s `platform/` package holds `expect`/`actual` wrappers for permission requests and back-press handling (`PlatformPermissions`, `NotificationPermissionRequest`, `ExitAppOnBackPress`), each with Android and iOS actuals. Location permissions have their own shared API, `RequestLocationPermission` (`@Composable expect fun`, in `:feature:home`'s `platform/` package): the Android `actual` uses `rememberLauncherForActivityResult` with `ActivityResultContracts.RequestMultiplePermissions` and `shouldShowRequestPermissionRationale` to detect permanent denial; the iOS `actual` bridges `CLLocationManager` delegate callbacks into a coroutine via `CompletableDeferred`, and treats any denial as permanent (matching iOS's own permission model, where re-granting requires a trip to Settings).
+The home screen has its own tab bar with three pages: **Home**, **Map** and **Hub** (settings).
 
 ```mermaid
 graph TD
-    Home["HomeRoute\n(HomeRoute — :feature:home)"] -->|bottom bar| Saved["SavedLocationsRoute\n(SavedLocationsFinderRoute — :feature:finder)"]
-    Home -->|bottom bar| Settings["SettingsRoute\n(SettingsFeatureRoute — :feature:settings)"]
-    Settings -->|language row, API 33+| Language["LanguageRoute(languages)\n(LanguageScreen — :feature:language)"]
-    Settings -.->|API < 33| SystemSettings["System App Locale Settings"]
-    Settings -->|premium bottom sheet, Android host only| Payment["Razorpay checkout\n(PaymentViewModel, in-place sheet — no route)"]
+   Login["LoginScreen\n(:feature:auth)"] -->|signed in| Home
+   subgraph HomeRoute["HomeRoute"]
+      Home["Home\nweather, air quality, alerts"]
+      Map["Map\nsaved places and search"]
+      Hub["Hub\n(SettingsFeatureRoute — :feature:settings)"]
+      Home --- Map
+      Map --- Hub
+   end
+   Hub -->|language row, Android 13+| Language["LanguageRoute\n(LanguageScreen — :feature:language)"]
+   Hub -.->|language row, older versions| SystemSettings["System settings"]
+   Hub -->|premium| Payment["Plan sheet, then Razorpay checkout\n(no route)"]
 ```
 
-Notes:
-- There is no standalone `ProfileScreen` or `PaymentScreen` route — profile info and the premium upgrade flow are both embedded inside `SettingsFeatureRoute` (profile header + a premium bottom sheet), and `SettingsViewModel` is `internal` to `:feature:settings` (Koin-resolved), not exposed to either app host.
-- `InAppWebView` (`:common-ui`) is a composable (not a route) shown conditionally inside `SettingsFeatureRoute` (and directly in `MainViewController` for the logged-out state on iOS) for Terms/Privacy links.
-- On Android 13+ (`isDeviceSDKAndroid13OrAbove()`), language selection pushes `LanguageRoute`; below API 33 it deep-links to the system per-app language settings instead.
-- The old quick city switcher (`CitiesListRoute`) has been fully removed from the codebase — superseded by `:feature:finder`'s saved-locations flow.
-- `HomeFeatureRoute` was renamed to `HomeRoute`.
+- Signed out, `MainActivity` shows `LoginScreen` instead of `AppNavigation`.
+- `SavedLocationsRoute` and `SettingsRoute` also exist as top-level routes.
+- Terms and Privacy open in `InAppWebView` (`:common-ui`), which is a composable and not a route.
+- Location and notification permissions are asked for in one dialog (`PermissionsDialog`), backed by
+  `expect`/`actual` code in `:navigation`'s `platform/` package.
+
+**iOS** does not use this host. `ContentView.swift` moves between splash, sign-in and home, and
+SwiftUI handles the pages from there. `:navigation` still compiles for iOS and carries a basic
+`AppNavHost` stand-in.
 
 ---
 
@@ -265,25 +275,22 @@ Notes:
 Androidplay Weather API (https://data.androidplay.in)
        │  JSON (Ktor + Kotlinx Serialization)
        ▼
-  :network module  ──────►  Network Models
-                                  │
-                             NetworkToStorageMapper
-                                  │
-                                  ▼
-                         :storage module (Room DB / DataStore)
-                                  │
-                             Storage → Domain mapper
-                                  │
-                                  ▼
-                            Domain Models
-                                  │
-                       Use Cases (:feature:home domain layer)
-                                  │
-                                  ▼
-                    HomeViewModel — HomeIntent → HomeReducer → HomeState
-                                  │
-                                  ▼
-                  Jetpack Compose UI (screens, via Nav3 NavDisplay)
+  :network models
+       │  NetworkToStorageMapper
+       ▼
+  :storage (Room) ───────────►  Wear OS app (Android, over the Data Layer)
+       │  WeatherMapper
+       ▼
+  Domain models
+       │
+       ▼
+  ObserveHomeWeather — one Flow: cached forecast first, then the network result
+       │
+       ▼
+  HomeViewModel — HomeAction → HomeReducer → HomeState
+       │
+       ├──►  Jetpack Compose (Android)
+       └──►  HomeScreenController → SwiftUI (iOS)
 ```
 
 ---
@@ -294,115 +301,146 @@ Versions below are taken from `gradle/libs.versions.toml` (and the Gradle Wrappe
 
 ### Build
 
-| Tool                         | Version  | Purpose                                   |
-|------------------------------|----------|-------------------------------------------|
-| Kotlin                       | `2.4.10` | Language + KMP / Compose compiler plugins |
-| Android Gradle Plugin        | `9.3.1`  | Android / KMP Android library builds      |
-| Gradle                       | `9.6.1`  | Build system (Wrapper)                    |
-| KSP                          | `2.3.9`  | Kotlin Symbol Processing (Room, Hilt)     |
-| Compose Multiplatform plugin | `1.13.0` | Shared Compose UI plugin                  |
+| Tool                         | Version   | Purpose                                   |
+|------------------------------|-----------|-------------------------------------------|
+| Kotlin                       | `2.4.20`  | Language + KMP / Compose compiler plugins |
+| Android Gradle Plugin        | `9.4.1`   | Android / KMP Android library builds      |
+| Gradle                       | `9.6.1`   | Build system (Wrapper)                    |
+| KSP                          | `2.3.9`   | Kotlin Symbol Processing (Room)           |
+| Compose Multiplatform plugin | `1.13.0`  | Shared Compose UI and resources           |
+| SKIE                         | `0.10.15` | Swift-friendly API for the iOS framework  |
 
 ### UI
 
-| Library                               | Version      | Purpose                                                                            |
-|---------------------------------------|--------------|------------------------------------------------------------------------------------|
-| Jetpack Compose BOM                   | `2026.12.00` | Declarative UI framework                                                           |
-| Compose Multiplatform                 | `1.13.0`     | Shared Compose UI for KMP modules, incl. `:app:iosApp`'s `ComposeUIViewController` |
-| Material 3 (CMP)                      | `1.13.0`     | Design system + dynamic theming (`cmp-material3`)                                  |
-| Navigation 3 (`androidx.navigation3`) | `1.1.5`      | Type-safe backstack + `NavDisplay`/`entryProvider`                                 |
-| Lifecycle ViewModel Nav3              | `2.11.0`     | ViewModel scoping for Nav3 entries                                                 |
-| Coil 3 Compose                        | `3.5.0`      | Async image loading in `:feature:home` (KMP)                                       |
-| Splash Screen API                     | `1.2.0`      | Android 12+ splash screen                                                          |
+| Library                               | Version      | Purpose                                                |
+|---------------------------------------|--------------|--------------------------------------------------------|
+| Jetpack Compose BOM                   | `2026.12.00` | Declarative UI framework (Android)                     |
+| Compose Multiplatform                 | `1.13.0`     | Compose UI and resources in the shared modules         |
+| Material 3 (CMP)                      | `1.13.0`     | Design system and dynamic theming (`cmp-material3`)    |
+| SwiftUI                               | —            | The whole iOS UI                                       |
+| Wear Compose                          | `1.6.2`      | Wear OS UI (Material 3, foundation, Navigation 3)      |
+| Navigation 3 (`androidx.navigation3`) | `1.1.7`      | Type-safe back stack, `NavDisplay` and `entryProvider` |
+| Lifecycle ViewModel Nav3              | `2.11.0`     | ViewModel scoping for Nav3 entries                     |
+| Coil 3                                | `3.6.3`      | Image loading                                          |
+| Lottie Compose                        | `6.7.1`      | Weather animations on Wear OS                          |
+| Splash Screen API                     | `1.2.0`      | Android splash screen                                  |
 
 ### Architecture & DI
 
-| Library | Version | Purpose |
-|---|---|---|
-| Hilt | `2.60.1` | Dependency injection — `:app:androidApp` only (`AppPermissionViewModel`) |
-| Koin | `4.2.2` | DI in all KMP modules (`:navigation`, `:feature:home`, `:feature:settings`, `:common-ui`, `:feature:*`, `:network`, `:storage`, `:app:iosApp`) |
-| Kotlin Coroutines | `1.11.0` | Async & structured concurrency |
-| StateFlow / Flow | — | Reactive UI state management |
+| Library                   | Version  | Purpose                                 |
+|---------------------------|----------|-----------------------------------------|
+| Koin                      | `4.2.2`  | Dependency injection on Android and iOS |
+| Kotlin Coroutines         | `1.11.0` | Async work, `StateFlow` and `Flow`      |
+| Lifecycle ViewModel (KMP) | `2.11.0` | Shared ViewModels                       |
 
 ### Networking
 
-| Library | Version | Purpose |
-|---|---|---|
-| Ktor Client | `3.5.2` | KMP-compatible HTTP client |
-| Kotlinx Serialization | `1.11.0` | JSON parsing |
+| Library               | Version  | Purpose                                        |
+|-----------------------|----------|------------------------------------------------|
+| Ktor Client           | `3.6.0`  | HTTP client (OkHttp on Android, Darwin on iOS) |
+| Kotlinx Serialization | `1.11.0` | JSON parsing                                   |
 
 ### Local Storage
 
-| Library | Version | Purpose |
-|---|---|---|
-| Room | `2.8.4` | SQLite ORM (weather cache) — requires 2.7+ to emit Kotlin under the KMP Android library plugin |
-| DataStore Preferences | `1.2.1` | Key-value persistent settings, incl. location preferences |
-| Kotlinx DateTime | `0.8.0` | KMP-compatible date/time |
-| iOS Keychain (CoreFoundation) | — | `EncryptedTokenStorageImpl`'s iOS `actual` uses `CFDictionary` APIs directly for Keychain reads/writes (not `NSMutableDictionary`) |
+| Library                 | Version | Purpose                                                                                              |
+|-------------------------|---------|------------------------------------------------------------------------------------------------------|
+| Room                    | `2.8.5` | Weather cache on Android and iOS. Needs 2.7+ to generate Kotlin under the KMP Android library plugin |
+| SQLite (bundled driver) | `2.7.1` | SQLite driver for Room on iOS                                                                        |
+| DataStore Preferences   | `1.2.1` | Key-value settings, including location preferences                                                   |
+| Kotlinx DateTime        | `0.8.0` | Multiplatform date and time                                                                          |
+| Encrypted token storage | —       | EncryptedSharedPreferences on Android, Keychain on iOS                                               |
 
 ### Firebase
 
-| SDK | Purpose |
-|---|---|
-| Firebase BOM `34.17.0` (Android) / CocoaPods (iOS) | BoM / pod versions for consistent Firebase SDKs across platforms |
-| Analytics | Declared dependency (Android); no explicit `logEvent` calls in code yet (auto-instrumentation only) |
-| Remote Config | Server-driven feature flags (`HomeRemoteConfigGate`); `initializeFirebase()` runs on both Android (`WeatherifyApplication`) and iOS (`:feature:home`'s `di`, invoked from `Koin.kt`'s `startWeatherifyKoin()` and `iOSApp.swift`'s `FirebaseApp.configure()`) |
-| Performance Monitoring | Network + rendering metrics (Android) |
-| Cloud Messaging (FCM) | Push notifications (`WeatherifyMessagingService`, Android only) |
+Android uses the Firebase BOM `34.19.0`. iOS uses `firebase-ios-sdk` `12.4.0` through Swift Package
+Manager.
 
-**iOS-specific tooling:** CocoaPods (`app/iosApp/Podfile`/`Podfile.lock`) pulls in `FirebaseCore`, `FirebaseRemoteConfig`, and their transitive dependencies (`FirebaseABTesting`, `FirebaseCoreInternal`, `FirebaseInstallations`, `GoogleUtilities`, `PromisesObjC`, `FirebaseSharedSwift`) for `:feature:home`. The Xcode project itself (`iosApp.xcodeproj`/`.xcworkspace`) is regenerated from `app/iosApp/project.yml` via **XcodeGen** — both are gitignored since they're build outputs, not source of truth.
+| SDK                    | Android | iOS                                               |
+|------------------------|---------|---------------------------------------------------|
+| Analytics              | ✅      | ✅                                                |
+| Remote Config          | ✅      | ✅                                                |
+| Cloud Messaging        | ✅      | ✅ (Swift, plus a notification service extension) |
+| Crashlytics            | ✅      | — (`NoOpErrorReporter`)                           |
+| Performance Monitoring | ✅      | —                                                 |
 
-### Testing
+### On-device AI
 
-| Library | Version | Purpose | Status |
-|---|---|---|---|
-| JUnit 4 | `4.13.2` | Unit assertions | Declared; **`app/androidApp/src/test` does not exist — zero unit tests on `develop`** |
-| Truth | `1.4.5` | Fluent assertions | Declared, not yet exercised |
-| Mockk | `1.14.11` | Kotlin-first mocking | Declared, not yet exercised |
-| Espresso / Hilt Testing / Turbine / MockWebServer | — | Formerly declared helpers | Removed from `gradle/libs.versions.toml`; `app/androidApp/build.gradle.kts` still points `testInstrumentationRunner` at `bose.ankush.weatherify.helper.HiltTestRunner`, a class that doesn't exist in the repo |
+| Library                 | Version       | Purpose                                  |
+|-------------------------|---------------|------------------------------------------|
+| ML Kit GenAI Prompt     | `1.0.0-beta4` | Gemini Nano on supported Android devices |
+| Apple Foundation Models | —             | iOS 26+ with Apple Intelligence          |
 
-> See [Testing Status](#testing-status) below — the test table above reflects declared dependencies, not actual coverage.
+### iOS tooling
+
+- **Swift Package Manager** brings in Firebase and Razorpay. The packages Kotlin needs are declared
+  with `swiftPMDependencies {}` in the Gradle build files of `:analytics`, `:feature:home` and
+  `:app:iosApp`.
+- **XcodeGen** generates `iosApp.xcodeproj` from `app/iosApp/project.yml`.
+
+### Testing & quality
+
+| Library                 | Version  | Purpose                      |
+|-------------------------|----------|------------------------------|
+| `kotlin.test`           | `2.4.20` | Shared tests in `commonTest` |
+| Kotlinx Coroutines Test | `1.11.0` | Testing flows and ViewModels |
+| JUnit 4                 | `4.13.2` | Android host tests           |
+| Spotless                | `8.10.3` | Formatting (ktlint)          |
+| Detekt                  | `1.23.8` | Static analysis              |
 
 ### Other
 
-| Library | Purpose |
-|---|---|
-| Timber `5.0.1` | Structured logging |
-| LeakCanary `2.14` | Memory leak detection (debug) |
-| Razorpay `1.6.41` | In-app payment checkout |
-| Google Play In-App Update | Forced/flexible update prompts (`InAppUpdateManager`) |
-| Google Play Location `21.4.0` | FusedLocationProvider |
+| Library                       | Version  | Purpose                                                      |
+|-------------------------------|----------|--------------------------------------------------------------|
+| Razorpay Checkout             | `1.6.41` | Payments on Android. iOS uses `razorpay-pod` through SwiftPM |
+| Google Play In-App Update     | `2.1.0`  | Update prompts                                               |
+| Google Play Location          | `21.4.0` | Fused location provider                                      |
+| Google Play Services Wearable | `20.0.1` | Phone to watch sync                                          |
+| Timber                        | `5.0.1`  | Logging                                                      |
+| LeakCanary                    | `2.14`   | Memory leak detection (debug)                                |
 
 ---
 
 ## Screens
 
 ```text
-MainActivity (Android, Hilt entry point) / MainViewController (iOS, ComposeUIViewController)
-└── AppNavigation (Nav3 NavDisplay + entryProvider — :navigation)
-    ├── HomeRoute             — current weather + AQI card, MVI-driven               (:feature:home)
-    ├── SavedLocationsFinderRoute — manage saved locations & search new places       (:feature:finder)
-    ├── SettingsFeatureRoute — profile header, language row, notification toggle,    (:feature:settings)
-    │                          premium bottom sheet (Android only), in-app Terms/Privacy web view; MVI-driven
-    │   └── InAppWebView     — in-app browser composable, not a separate route       (:common-ui)
-    ├── LanguageScreen       — per-app language picker (Android 13+ only)            (:feature:language)
-    └── LoginScreen          — authentication entry point                           (:feature:auth)
+Android — MainActivity                      iOS — ContentView (SwiftUI)
+├── LoginScreen                             ├── SplashView
+└── AppNavigation                           ├── LoginView
+    ├── Home                                └── HomeView
+    │   ├── Home   weather, AQI, alerts         ├── WeatherPage
+    │   ├── Map    saved places, search         ├── PlacesPage
+    │   └── Hub    settings, profile, premium   └── SettingsPage
+    └── LanguageScreen (Android 13+)                └── LanguagePage
 ```
-
-> There is no standalone `ProfileScreen` or `PaymentScreen` — both live inside `SettingsFeatureRoute`. This screen tree is identical on Android and iOS; only the two app hosts differ (see [Module Architecture](#module-architecture)).
 
 ---
 
 ## Testing Status
 
-Test libraries currently declared in `gradle/libs.versions.toml` are JUnit, Truth, and Mockk, but **there is currently no test coverage on `develop`**:
+There are close to 300 tests, almost all of them in shared code.
 
-- No `app/androidApp/src/test` directory exists — the unit tests it previously held have been removed
-- No `androidTest`/`androidInstrumentedTest` directory with content exists in any module
-- No `commonTest`/`iosTest` source sets with test files exist in `:storage` or `:network`
-- `app/androidApp/build.gradle.kts` references a `HiltTestRunner` class as `testInstrumentationRunner` that doesn't exist anywhere in the repo — a dangling config left over from the removed tests
-- `:app:iosApp` has no XCTest target yet
+| Module                                                    | What is covered                                                | Runs on            |
+|-----------------------------------------------------------|----------------------------------------------------------------|--------------------|
+| `:feature:home`                                           | Reducers, use cases, mappers, places, AI prompt, account photo | Android host (JVM) |
+| `:feature:settings`, `:feature:auth`, `:feature:language` | Settings state, sign-in backdrop, language matching            | Android host (JVM) |
+| `:network`                                                | Auth, token refresh, DPoP, repositories                        | iOS simulator      |
+| `:storage`                                                | Entity mapping, Room migration, Secure Enclave key             | iOS simulator      |
 
-This is a known gap, not a design choice — treat the Testing table above as the target stack, not current coverage.
+```bash
+# JVM tests
+./gradlew :feature:home:testAndroidHostTest :feature:settings:testAndroidHostTest :feature:auth:testAndroidHostTest :feature:language:testAndroidHostTest
+```
+
+```bash
+# iOS simulator tests (macOS only)
+./gradlew :network:iosSimulatorArm64Test :storage:iosSimulatorArm64Test
+```
+
+Known gaps:
+
+- `:network` and `:storage` tests need a Mac, so the Linux CI job does not run them.
+- `:feature:payment`, `:feature:finder`, `:app:androidApp` and `:app:wearApp` have no tests.
+- There are no UI tests on either platform. `:automotive` has only the template tests.
 
 ---
 
@@ -411,7 +449,10 @@ This is a known gap, not a design choice — treat the Testing table above as th
 ### Android
 
 **Prerequisites**
-- Android Studio Narwhal or later
+
+- A version of Android Studio that supports Android Gradle Plugin 9.4
+- Android SDK Platform **37.1** (`sdkmanager "platforms;android-37.1"`). Compose 1.13 needs the 37.1
+  minor release; plain API 37 is not enough
 - JDK 17 (JDK 21 is used by CI)
 
 **Steps**
@@ -422,77 +463,102 @@ This is a known gap, not a design choice — treat the Testing table above as th
    cd Compose-Weatherify
    ```
 
-2. **Add `google-services.json`** to `app/androidApp/` (from Firebase console — required for Analytics/FCM to compile).
+2. **Add `google-services.json`** to `app/androidApp/` (from the Firebase console). The build fails
+   without it.
 
-3. **Build & run**
+3. **Add your keys (optional).** Create `secrets.properties` in the project root. It is gitignored;
+   without it the build uses the placeholders in `secrets.defaults.properties`, and photo backdrops
+   and payments won't work.
+   ```properties
+   RAZORPAY_KEY="..."
+   UNSPLASH_ACCESS_KEY="..."
+   ```
+
+4. **Build & run**
    ```bash
    ./gradlew :app:androidApp:assembleDebug
    # or just hit Run in Android Studio, module ":app:androidApp"
    ```
 
-> **Minimum Android version:** API 28 (Android 9 Pie)
+> **Minimum Android version:** API 28 (Android 9) on phones, API 30 on Wear OS, API 29 for
+> `:automotive`
 > **Compile SDK:** 37.1 · **Target SDK:** 37
 
 ### iOS
 
 **Prerequisites**
 - macOS with Xcode (latest stable)
-- [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`) — generates the `.xcodeproj`/`.xcworkspace` from `app/iosApp/project.yml`; both are gitignored build outputs
-- [CocoaPods](https://cocoapods.org/) (`sudo gem install cocoapods`) — resolves the Firebase pods declared in `app/iosApp/Podfile`
+- [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`)
 
 **Steps**
 
-1. **Add `GoogleService-Info.plist`** to `app/iosApp/iosApp/` (from Firebase console — required for Remote Config to compile/run).
+1. **Check `app/iosApp/iosApp/GoogleService-Info.plist`.** To use your own Firebase project, replace
+   it with your file.
 
-2. **Generate the Xcode project and install pods**
+2. **Generate the Xcode project**
    ```bash
-   cd app/iosApp
-   xcodegen generate
-   pod install
+   cd app/iosApp && xcodegen generate
    ```
 
-3. **Open and run**
+3. **Open it and run the `iosApp` scheme**
    ```bash
-   open iosApp.xcworkspace
-   # Build & run the "iosApp" scheme on a Simulator or a physical arm64 device
+   open iosApp.xcodeproj
    ```
-   The `iosApp` target's pre-build "Run Script" phase invokes `./gradlew :app:iosApp:embedAndSignAppleFrameworkForXcode` automatically on every build, compiling the shared Kotlin code into the `ComposeApp.framework` Xcode links against — no separate Gradle step needed.
+   Xcode fetches the Swift packages the first time. Every build also runs
+   `./gradlew :app:iosApp:embedAndSignAppleFrameworkForXcode`, so there is no separate Gradle step.
 
-> `:app:iosApp` builds `iosArm64` and `iosSimulatorArm64` only — Intel simulators (`iosX64`) are unsupported, matching every other KMP module in the repo since Compose Multiplatform dropped that target at `1.11.0`.
+If you change a `swiftPMDependencies {}` block, regenerate the linked package from the project root:
+
+```bash
+./gradlew :app:iosApp:integrateLinkagePackage
+```
+
+> **Minimum iOS version:** 16.0. Intel simulators (`iosX64`) are not supported, because Compose
+> Multiplatform stopped publishing that target at `1.11.0`.
 
 ---
 
 ## Code Quality
 
-All style/lint versions and rules come from `gradle/libs.versions.toml` and `config/detekt.yml`, applied consistently across every subproject from the root `build.gradle.kts`.
+All style/lint versions and rules come from `gradle/libs.versions.toml` and `config/detekt.yml`,
+applied consistently across every subproject from the root `build.gradle.kts`. Existing detekt
+findings are recorded per module in [`config/detekt-baselines`](config/detekt-baselines/README.md),
+so only new ones fail the build.
 
-| Task | What it does |
-|---|---|
-| `spotlessCheckAll` | Checks Kotlin/ktlint formatting across all modules (no changes made) |
-| `detektAll` | Runs static analysis across all modules (no changes made) |
-| `codeCheck` | `spotlessCheckAll` + `detektAll` — the full audit, matches CI's `lint` job |
-| `spotlessApplyAll` | Auto-formats Kotlin/ktlint across all modules |
-| `detektAllAutoCorrect` | Auto-corrects the subset of detekt rules that support it |
-| `codeFormat` | `spotlessApplyAll` + `detektAllAutoCorrect` — the full auto-fix, matches CI's formatting step |
+| Task                   | What it does                                                                                  |
+|------------------------|-----------------------------------------------------------------------------------------------|
+| `spotlessCheckAll`     | Checks Kotlin/ktlint formatting across all modules (no changes made)                          |
+| `detektAll`            | Runs static analysis across all modules (no changes made)                                     |
+| `codeCheck`            | `spotlessCheckAll` + `detektAll` — the full audit, matches CI's `lint` job                    |
+| `spotlessApplyAll`     | Auto-formats Kotlin/ktlint across all modules                                                 |
+| `detektAllAutoCorrect` | Auto-corrects the subset of detekt rules that support it                                      |
+| `codeFormat`           | `spotlessApplyAll` + `detektAllAutoCorrect` — the full auto-fix, matches CI's formatting step |
+| `detektBaselineAll`    | Regenerates the detekt baselines after a cleanup or rule change                               |
 
-Before opening a PR, run everything in one shot:
+Before opening a PR, format everything:
 
 ```bash
-./gradlew spotlessApplyAll detektAllAutoCorrect codeFormat
+./gradlew codeFormat
 ```
 
-`codeFormat` already depends on `spotlessApplyAll` and `detektAllAutoCorrect`, so this single command applies formatting once and detekt auto-corrections once (Gradle de-duplicates the shared tasks) — then verify cleanly with `./gradlew codeCheck`.
+Then check the result:
+
+```bash
+./gradlew codeCheck
+```
 
 ---
 
 ## CI/CD
 
-`.github/workflows/ci.yml` runs on every PR, on Ubuntu (Android-only — there is no macOS/iOS job yet):
+`.github/workflows/ci.yml` runs on every PR and on pushes to `develop`, on Ubuntu (Android only;
+there is no macOS/iOS job yet):
 
-- **`build`** — JDK 21, Android SDK 36, `./gradlew build`, uploads the debug APK and publishes JUnit XML test results
+- **`build`** — JDK 21, Android SDK 37.1, `./gradlew build`; uploads the debug APK and publishes the
+  test results
 - **`lint`** — runs `codeFormat` (auto-commits formatting fixes), then `codeCheck` (Spotless + Detekt)
 
-> Both jobs decode `google-services.json` to `app/google-services.json`, but the Google Services plugin now applies to `:app:androidApp`, which reads from `app/androidApp/google-services.json` — a leftover from the `:app` → `:app:androidApp`/`:app:iosApp` split that's worth double-checking if CI's `build` job starts failing on the Google Services task.
+Both jobs need the `GOOGLE_SERVICES_JSON` and `UNSPLASH_SECRET` repository secrets.
 
 `.github/workflows/check-dependency-updates.yml` runs weekly, executes the `dependencyUpdates` (ben-manes) task, and opens a GitHub issue if outdated dependencies are found.
 
@@ -504,7 +570,8 @@ Contributions are very welcome!
 
 1. Fork the repository
 2. Create a feature branch: `git checkout -b feature/your-feature`
-3. Run `./gradlew spotlessApplyAll detektAllAutoCorrect codeFormat` before committing (see [Code Quality](#code-quality))
+3. Run `./gradlew codeFormat` and then `./gradlew codeCheck` before committing
+   (see [Code Quality](#code-quality))
 4. Commit using the project convention:
    ```text
    feat|fix|refactor|migrate|update: short description
@@ -517,28 +584,21 @@ CI builds the project and runs Spotless/Detekt checks on every PR (see [CI/CD](#
 
 ## What's Next
 
-These are the planned improvements currently in progress or on the roadmap:
+- **iOS parity** — Crashlytics and Performance Monitoring are Android only, and there is no iOS CI
+  job yet.
+- **Test coverage** — add tests for payments and saved locations, run the `:network` and `:storage`
+  tests in CI, and add UI tests.
+- **Module boundaries** — `:feature:home` depends on `:feature:finder`, and `:feature:settings` on
+  `:feature:payment`. Both should go through small contract modules like `:token-storage-api`.
+- **Wear OS companion** — the app and phone sync work; product scope and store readiness are still
+  to be decided.
+- **Automotive** — move `:automotive` onto the shared core and decide what it should show.
+- **Widgets** — a Glance home screen widget on Android and a WidgetKit one on iOS.
+- **Release automation** — release builds, Play Store internal track and TestFlight.
+- **Accessibility pass** — descriptions, touch targets, TalkBack and VoiceOver on both platforms.
 
-- **iOS parity polish** — the app now builds and runs on iOS (`:app:iosApp`, SwiftUI host + shared Compose UI), but premium purchase (Razorpay is Android-only), push notifications (FCM), in-app updates, and Analytics/Performance Monitoring have no iOS equivalent yet. There's also no macOS/iOS CI job — `.github/workflows/ci.yml` only builds/lints Android.
-- **Real test coverage** — the codebase currently has zero tests on `develop` (see [Testing Status](#testing-status)): add instrumentation/`commonTest` coverage, exercise the declared Mockk/Truth/JUnit dependencies, add an XCTest target for `:app:iosApp`, and fix or remove the dangling `HiltTestRunner` reference in `app/androidApp/build.gradle.kts`.
-- **Offline-first strategy** — full read-from-cache-then-network flow using Room as the single source of truth, with explicit stale-data indicators in the UI.
-- **Widget support** — a Glance-based home screen widget (Android) / WidgetKit extension (iOS) showing current temperature and conditions.
-- **Wear OS companion** — `:app:wearApp` is already present (Wear Compose Material3 screens + Data Layer sync scaffolding); product scope and store readiness are still TBD.
-- **Release automation** — CI already builds and lints every PR; the next step is automated release builds, Play Store internal track deployments, and a TestFlight pipeline for iOS.
-- **Accessibility pass** — semantic descriptions, touch target sizing, and TalkBack/VoiceOver compatibility audit on both platforms.
-
-### In flight (open PRs against `develop`)
-
-Themes currently open upstream (merge order not assumed — check the PR list for status):
-
-- Home `commonTest` coverage (reducer / refresh policy)
-- Durable iOS weather cache via Room KMP
-- Android app DI: Hilt → Koin-only migration
-- Premium status extraction out of `:feature:payment`
-- Shared `WeatherifyTheme` across Android and iOS (`:common-ui`)
-- Network naming / layering cleanups (e.g. remote-source rename, `TokenStorage` API module)
-- Dead AuthToken Room surface removal
-- Detekt baseline enforcement per module
+See the [open pull requests](https://github.com/bosankus/Compose-Weatherify/pulls) for work in
+progress.
 
 ---
 

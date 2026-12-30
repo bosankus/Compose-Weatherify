@@ -162,7 +162,8 @@ The project compiled and the tests passed, but the app crashed on launch.
 
 **Root cause:** Room was still on 2.5.2. Before 2.7, Room's KSP processor generates **Java** `_Impl` classes. The new `com.android.kotlin.multiplatform.library` plugin compiles `androidMain` as Kotlin only, with no javac step. The generated Java was never compiled into the artifact that `:app` consumes. Old `_Impl` classes still sat under `build/.../javac/debug/`, which made the problem harder to spot.
 
-Upgrading to Room 2.7+ (we use 2.8.4) fixed it, because Room then generates Kotlin. The shared database now looks like this:
+Upgrading to Room 2.7+ (we use 2.8.5) fixed it, because Room then generates Kotlin. The shared
+database now looks like this:
 
 ```kotlin
 @Database(entities = [WeatherEntity::class, AirQualityEntity::class], version = 6, exportSchema = false)
@@ -411,6 +412,8 @@ The architecture took weeks. Getting the build to cooperate took longer. Here's 
 
 **AGP 9 and the KMP Android library plugin**
 - Move from `kotlin("multiplatform") + com.android.library` to `com.android.kotlin.multiplatform.library`. The Android target is configured inside `kotlin { android { namespace = …; compileSdk = … } }`, and the top-level `android {}` block goes away.
+- Minor API levels need the block form. Compose 1.13 requires API 37.1, so ours is now
+  `compileSdk { version = release(37) { minorApiLevel = 1 } }`.
 - `androidUnitTest` no longer exists. Use `androidHostTest`, enabled with `withHostTest {}`.
 - Remove the `kotlin-android` plugin from app modules, since built-in Kotlin registers the `kotlin` extension itself. Applying both gives `Cannot add extension with name 'kotlin'`.
 - Opt-out flags like `android.builtInKotlin=false` work, but they're debt. We removed them as soon as possible.
